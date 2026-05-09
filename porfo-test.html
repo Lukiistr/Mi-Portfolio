@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XP Terminal Portfolio</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Tahoma:wght@400;700&display=swap" rel="stylesheet">
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        background-color: #005A9E; /* Azul XP clásico */
+        background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="%23005A9E"/><stop offset="100%" stop-color="%23003A6E"/></linearGradient><rect width="100%" height="100%" fill="url(%23g)"/></svg>');
+        font-family: 'Tahoma', sans-serif;
+        height: 100vh;
+        overflow: hidden;
+        display: flex;
+        cursor: crosshair;
+    }
+
+    /* --- SIDEBAR --- */
+    .sidebar {
+        width: 250px;
+        background: #ECE9D8; /* Color ventana XP */
+        border-right: 2px solid #00138C;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        z-index: 10;
+        box-shadow: 2px 0 5px rgba(0,0,0,0.3);
+    }
+    .sidebar h2 {
+        font-size: 16px;
+        color: #00138C;
+        margin-bottom: 15px;
+        border-bottom: 1px solid #A0A0A0;
+        padding-bottom: 5px;
+    }
+    .command-list { list-style: none; font-size: 13px; color: #333; }
+    .command-list li { margin-bottom: 12px; }
+    .cmd-badge {
+        background: #005A9E;
+        color: white;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-family: 'VT323', monospace;
+        font-size: 16px;
+        display: inline-block;
+        margin-bottom: 4px;
+    }
+
+    /* --- XP WINDOW --- */
+    .window-container {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
+    }
+    .xp-window {
+        width: 700px;
+        height: 500px;
+        background: #000;
+        border: 3px solid #0055EA;
+        border-radius: 8px 8px 0 0;
+        box-shadow: 2px 2px 10px rgba(0,0,0,0.5);
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        z-index: 10;
+    }
+    .xp-titlebar {
+        background: linear-gradient(to right, #0058E6, #3A93FF);
+        padding: 5px 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-radius: 6px 6px 0 0;
+        color: white;
+        font-weight: bold;
+        font-size: 13px;
+        text-shadow: 1px 1px #000;
+    }
+    .xp-controls { display: flex; gap: 4px; }
+    .xp-btn {
+        width: 20px;
+        height: 20px;
+        border: 1px solid white;
+        border-radius: 3px;
+        background: #E04343; /* Botón cerrar */
+        color: white;
+        font-size: 12px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    .xp-btn.min { background: #3A93FF; }
+    .xp-btn.max { background: #3A93FF; }
+
+    /* --- TERMINAL --- */
+    .terminal {
+        flex: 1;
+        padding: 10px;
+        font-family: 'VT323', monospace;
+        color: #00FF00;
+        font-size: 18px;
+        overflow-y: auto;
+        line-height: 1.2;
+    }
+    .terminal-output { white-space: pre-wrap; margin-bottom: 5px;}
+    .terminal-output .dir { color: #3A93FF; font-weight: bold; }
+    .input-line { display: flex; }
+    .prompt { margin-right: 8px; color: #00FF00; }
+    .cmd-input {
+        background: transparent;
+        border: none;
+        color: #00FF00;
+        font-family: 'VT323', monospace;
+        font-size: 18px;
+        width: 100%;
+        outline: none;
+    }
+
+    /* --- PATITO Y AGUJERO --- */
+    #duck-container {
+        position: fixed;
+        width: 40px;
+        height: 40px;
+        pointer-events: none;
+        z-index: 9999;
+        transform: translate(-50%, -50%);
+        transition: transform 0.1s linear; /* Suavidad en el seguimiento */
+    }
+    .duck {
+        font-size: 30px;
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    
+    #hole {
+        position: fixed;
+        width: 40px;
+        height: 10px;
+        background: #000;
+        border-radius: 50%;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        z-index: 9998;
+        opacity: 0;
+        transition: opacity 0.2s;
+        box-shadow: inset 0 3px 5px rgba(0,0,0,0.8);
+    }
+
+    /* Animaciones del patito */
+    .duck.hide-in-hole {
+        transform: translateY(20px) scale(0);
+        opacity: 0;
+    }
+    .duck.jump-out {
+        animation: jumpOut 0.5s forwards;
+    }
+    @keyframes jumpOut {
+        0% { transform: translateY(20px) scale(0); opacity: 0; }
+        50% { transform: translateY(-30px) scale(1); opacity: 1; }
+        100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    /* Scrollbar Terminal */
+    ::-webkit-scrollbar { width: 15px; }
+    ::-webkit-scrollbar-track { background: #D3D3D3; border-left: 1px solid #A0A0A0; }
+    ::-webkit-scrollbar-thumb { background: #C0C0C0; border: 1px solid #DFDFDF; box-shadow: inset 1px 1px #FFF, inset -1px -1px #A0A0A0; }
+</style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>Manual de Comandos</h2>
+        <ul class="command-list">
+            <li>
+                <div class="cmd-badge">ls</div>
+                <div>Lista los archivos y carpetas del directorio actual.</div>
+            </li>
+            <li>
+                <div class="cmd-badge">cd [carpeta]</div>
+                <div>Entra en una carpeta. Usa <code>cd ..</code> para volver.</div>
+            </li>
+            <li>
+                <div class="cmd-badge">cat [archivo]</div>
+                <div>Lee y muestra el contenido de un archivo (ej: <code>cat sobre_mi.txt</code>).</div>
+            </li>
+            <li>
+                <div class="cmd-badge">clear</div>
+                <div>Limpia la pantalla de la terminal.</div>
+            </li>
+            <li>
+                <div class="cmd-badge">whoami</div>
+                <div>Descubre quién eres en este sistema.</div>
+            </li>
+        </ul>
+    </div>
+
+    <div class="window-container">
+        <div class="xp-window">
+            <div class="xp-titlebar">
+                <span>C:\WINDOWS\system32\cmd.exe - PortfolioOS</span>
+                <div class="xp-controls">
+                    <div class="xp-btn min">_</div>
+                    <div class="xp-btn max">□</div>
+                    <div class="xp-btn">X</div>
+                </div>
+            </div>
+            <div class="terminal" id="terminal" onclick="document.getElementById('cmd-input').focus()">
+                <div class="terminal-output" id="output">
+PortfolioOS (C) Copyright 2026.
+Bienvenido a la terminal de mi portfolio. Escribe 'ls' para empezar.
+                </div>
+                <div class="input-line">
+                    <span class="prompt" id="prompt">user@portfolio:~$</span>
+                    <input type="text" class="cmd-input" id="cmd-input" autocomplete="off" autofocus>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="hole"></div>
+    <div id="duck-container">
+        <div class="duck" id="duck">🦆</div>
+    </div>
+
+<script>
+    // --- LÓGICA DE LA TERMINAL LINUX ---
+    
+    // Sistema de archivos simulado
+    const fileSystem = {
+        "/": {
+            "sobre_mi.txt": "Soy un desarrollador apasionado por crear experiencias interactivas.\nMe encanta combinar código y diseño para construir cosas únicas.",
+            "habilidades.txt": "- HTML/CSS/JS\n- React / Vue\n- Node.js\n- Linux / Bash\n- Diseño UI/UX",
+            "proyectos": {
+                "proyecto1.txt": "Sistema web estilo Windows XP.\nTecnologías: Vanilla JS, CSS3.",
+                "proyecto2.txt": "E-commerce completo con carrito y pasarela de pago."
+            },
+            "contacto.txt": "Email: hola@miporfolio.com\nGitHub: github.com/miusuario\nLinkedIn: linkedin.com/in/miusuario"
+        }
+    };
+
+    let currentPath = []; // Array vacío significa raíz ("/")
+    const input = document.getElementById('cmd-input');
+    const output = document.getElementById('output');
+    const promptEl = document.getElementById('prompt');
+
+    // Función auxiliar para obtener el objeto del directorio actual
+    function getCurrentDir() {
+        let dir = fileSystem["/"];
+        for (let folder of currentPath) {
+            dir = dir[folder];
+        }
+        return dir;
+    }
+
+    // Actualiza el texto del prompt según la ruta
+    function updatePrompt() {
+        let pathStr = "~" + (currentPath.length > 0 ? "/" + currentPath.join("/") : "");
+        promptEl.textContent = `user@portfolio:${pathStr}$`;
+    }
+
+    // Imprime en la terminal
+    function printLn(text, isHTML = false) {
+        if (isHTML) {
+            output.innerHTML += `\n${text}`;
+        } else {
+            output.textContent += `\n${text}`;
+        }
+        document.getElementById('terminal').scrollTop = document.getElementById('terminal').scrollHeight;
+    }
+
+    // Maneja los comandos ingresados
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            const cmdStr = input.value.trim();
+            input.value = '';
+            printLn(`${promptEl.textContent} ${cmdStr}`); // Eco del comando
+
+            if (cmdStr === '') return;
+
+            const args = cmdStr.split(' ').filter(x => x);
+            const command = args[0].toLowerCase();
+            const currentDirObj = getCurrentDir();
+
+            switch (command) {
+                case 'ls':
+                    let lsOutput = [];
+                    for (let key in currentDirObj) {
+                        if (typeof currentDirObj[key] === 'object') {
+                            lsOutput.push(`<span class="dir">${key}/</span>`);
+                        } else {
+                            lsOutput.push(key);
+                        }
+                    }
+                    printLn(lsOutput.join('  '), true);
+                    break;
+
+                case 'cd':
+                    const target = args[1];
+                    if (!target || target === '~' || target === '/') {
+                        currentPath = [];
+                    } else if (target === '..') {
+                        currentPath.pop();
+                    } else if (currentDirObj[target] && typeof currentDirObj[target] === 'object') {
+                        currentPath.push(target);
+                    } else {
+                        printLn(`cd: ${target}: No existe el directorio`);
+                    }
+                    updatePrompt();
+                    break;
+
+                case 'cat':
+                    const file = args[1];
+                    if (!file) {
+                        printLn("cat: falta un argumento de archivo");
+                    } else if (currentDirObj[file]) {
+                        if (typeof currentDirObj[file] === 'object') {
+                            printLn(`cat: ${file}: Es un directorio`);
+                        } else {
+                            printLn(currentDirObj[file]);
+                        }
+                    } else {
+                        printLn(`cat: ${file}: No existe el archivo`);
+                    }
+                    break;
+
+                case 'clear':
+                    output.textContent = '';
+                    break;
+
+                case 'whoami':
+                    printLn("tu madre");
+                    break;
+
+                default:
+                    printLn(`${command}: comando no encontrado. Revisa el manual de la derecha.`);
+            }
+        }
+    });
+
+    // --- LÓGICA DEL PATITO (CURSOR FOLLOWER) ---
+    
+    const duckContainer = document.getElementById('duck-container');
+    const duck = document.getElementById('duck');
+    const hole = document.getElementById('hole');
+    
+    let mouseX = window.innerWidth / 2;
+    let mouseY = window.innerHeight / 2;
+    let duckX = mouseX;
+    let duckY = mouseY;
+    let isIdle = false;
+    let idleTimeout;
+
+    // Actualiza la posición objetivo
+    document.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+
+        // Si estaba inactivo y se mueve, salta del agujero
+        if (isIdle) {
+            isIdle = false;
+            duck.classList.remove('hide-in-hole');
+            duck.classList.add('jump-out');
+            hole.style.opacity = '0'; // Oculta agujero
+            
+            // Limpia la clase después de la animación
+            setTimeout(() => {
+                duck.classList.remove('jump-out');
+            }, 500);
+        }
+
+        // Reinicia el temporizador de inactividad (1.5 segundos)
+        clearTimeout(idleTimeout);
+        idleTimeout = setTimeout(() => {
+            isIdle = true;
+            // Coloca el agujero exactamente donde está el pato ahora
+            hole.style.left = `${duckX}px`;
+            hole.style.top = `${duckY + 15}px`; // Ajuste vertical para la base del pato
+            hole.style.opacity = '1';
+            
+            // El pato se esconde
+            duck.classList.add('hide-in-hole');
+        }, 1500);
+    });
+
+    // Bucle de animación para que el pato siga el cursor suavemente
+    function animateDuck() {
+        if (!isIdle) {
+            // Lerp (Linear Interpolation) para movimiento suave
+            duckX += (mouseX - duckX) * 0.15;
+            duckY += (mouseY - duckY) * 0.15;
+            
+            // Voltear el pato según la dirección del ratón
+            const deltaX = mouseX - duckX; 
+            if (deltaX > 2) duck.style.transform = "scaleX(-1)"; // Mirar derecha
+            else if (deltaX < -2) duck.style.transform = "scaleX(1)"; // Mirar izq
+
+            duckContainer.style.left = `${duckX}px`;
+            duckContainer.style.top = `${duckY}px`;
+        }
+        requestAnimationFrame(animateDuck);
+    }
+    animateDuck();
+
+    // Iniciar el temporizador por primera vez
+    idleTimeout = setTimeout(() => { isIdle = true; duck.classList.add('hide-in-hole'); }, 1500);
+
+</script>
+</body>
+</html>
